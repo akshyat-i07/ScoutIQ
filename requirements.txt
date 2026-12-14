@@ -1,0 +1,10 @@
+alembic==1.20.1
+fastapi==0.167.0
+httpx2==2.18.1
+numpy==2.5.5
+psycopg[binary]==3.3.10
+pytest==9.2.0
+RapidFuzz==3.14.3
+scikit-learn==1.10.0
+SQLAlchemy==2.1.10
+uvicorn==0.56.0

@@ -1,0 +1,1 @@
+"""Local ScoutIQ HTTP API."""

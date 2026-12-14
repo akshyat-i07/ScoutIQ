@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.env
+.env.*
+!.env.example
+data/raw/
+data/processed/
+data/review/
+.phase1a/
+.phase1b/
+
+# Local database dumps and exports
+data/exports/
+*.dump
+*.backup
+*.sql
+.phase2/
+
+frontend/node_modules/
+!frontend/.env
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
