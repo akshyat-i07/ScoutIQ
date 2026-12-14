@@ -31,6 +31,7 @@ from .schemas import (
     ComparisonAnalysis, ComparisonTemplate, DatasetMetadata, Performance, PlayerProfile, ScoutingClub, SearchFilters, SearchPage, ShortlistItem, Valuation, ValuationHistory,
 )
 from .similarity_routes import router as similarity_router
+from .recruitment import router as recruitment_router
 
 LOCAL_SHORTLIST = "Local shortlist"
 ASSETS = FilePath(__file__).resolve().parents[1] / ".phase2" / "node_modules" / "swagger-ui-dist"
@@ -64,6 +65,7 @@ app = FastAPI(
 
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
 app.include_router(similarity_router)
+app.include_router(recruitment_router)
 app.mount("/swagger-assets", StaticFiles(directory=ASSETS, check_dir=False), name="swagger-assets")
 
 

@@ -77,3 +77,7 @@ See [DATABASE.md](DATABASE.md) for the implemented schema, migrations, synthetic
 ## Final Phase 3A application path
 
 FastAPI reads recorded starts from PostgreSQL, derives position evidence through the shared resolver, then builds a reference cohort and ranks filtered unique candidates. React requests the evidence through the same similarity API used for rankings. Historical lineup auditing and importing run separately from application requests. [Similarity architecture and contract](SIMILARITY_ENGINE.md)
+
+## Phase 3B recruitment ranking
+
+The recruitment API reads the existing historical performance and lineup evidence, builds a position-compatible percentile cohort and scores qualified candidates with user-defined statistical weights. It shares existing valuation and position services. It creates no records and requires no migration. React submits a structured brief and displays deterministic explanations. [Recruitment contract and results](RECRUITMENT_ENGINE.md)

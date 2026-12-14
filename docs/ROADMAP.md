@@ -32,3 +32,7 @@ The operator authorized the local audit and import. After the Premier League pil
 ## Phase 3A — Player similarity
 
 Implementation complete and awaiting manual acceptance. The live engine uses PostgreSQL starting-position evidence, automatic roles and optional supported overrides. Phase 3B and Phase 4 remain paused. [Method and verification](SIMILARITY_ENGINE.md)
+
+## Phase 3B — Recruitment Intelligence
+
+Implementation complete and awaiting manual acceptance. The recruitment page supports all eight families, historical constraints, weighted percentiles and deterministic evidence. Phase 4 and external AI integration remain paused. [Recruitment implementation and results](RECRUITMENT_ENGINE.md)

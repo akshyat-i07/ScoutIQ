@@ -13,6 +13,7 @@ const ProfilePage = lazy(() => import('./pages/Profile').then((module) => ({ def
 const ComparisonPage = lazy(() => import('./pages/Comparison').then((module) => ({ default: module.ComparisonPage })))
 const Market = lazy(() => import('./pages/Market').then((module) => ({ default: module.Market })))
 const Similarity = lazy(() => import('./pages/Similarity').then((module) => ({ default: module.Similarity })))
+const Recruitment = lazy(() => import('./pages/Recruitment').then((module) => ({ default: module.Recruitment })))
 
 const workspace = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -21,6 +22,7 @@ const workspace = [
   { to: '/market', label: 'Market intelligence', icon: CircleDollarSign },
   { to: '/shortlist', label: 'Shortlist', icon: Bookmark },
   { to: '/similarity', label: 'Player similarity', icon: Radar },
+  { to: '/recruitment', label: 'Recruitment intelligence', icon: Target },
 ]
 const planned = [
   { to: '/assistant', label: 'Recruitment assistant', icon: Sparkles },
@@ -84,6 +86,7 @@ export function App() {
     <Route path="market" element={<Market />} />
     <Route path="shortlist" element={<Shortlist />} />
     <Route path="similarity" element={<Similarity />} />
+    <Route path="recruitment" element={<Recruitment />} />
     {planned.map(({ to,label }) => <Route path={to} key={to} element={<Placeholder title={label} />} />)}
     <Route path="*" element={<><Status empty="Page not found." /><Link to="/" className="inline-link">Back to dashboard</Link></>} />
   </Route></Routes>

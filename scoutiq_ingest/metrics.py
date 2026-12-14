@@ -116,5 +116,9 @@ SOURCE_COLUMNS = frozenset(column for item in METRICS.values() for column in ite
 def midrank(value, reference, direction):
     lower = sum(item < value for item in reference)
     tied = sum(item == value for item in reference)
-    base = Decimal(100) * (Decimal(lower) + Decimal(tied) / 2) / len(reference)
+    return percentile_from_counts(lower, tied, len(reference), direction)
+
+
+def percentile_from_counts(lower, tied, size, direction):
+    base = Decimal(100) * (Decimal(lower) + Decimal(tied) / 2) / size
     return 100 - base if direction == "lower" else base

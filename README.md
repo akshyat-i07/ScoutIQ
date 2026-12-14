@@ -21,3 +21,7 @@ Automated tests use a separate `SCOUTIQ_TEST_DATABASE_URL`. For an interactive s
 ## Final player similarity
 
 Profiles show recorded historical starting positions where available. Similarity selects an analysis position automatically and offers alternate supported families for versatile profiles. On a database from before the lineup integration, apply migration `0003` and use the [local ingestion and evaluation commands](docs/SIMILARITY_ENGINE.md#api-and-local-setup). Phase 3A awaits manual acceptance.
+
+## Recruitment Intelligence
+
+Use the [Recruitment Intelligence page](http://127.0.0.1:5173/recruitment) to rank historical players using position evidence, hard constraints and weighted performance priorities. [Scoring, request format and validation](docs/RECRUITMENT_ENGINE.md)
