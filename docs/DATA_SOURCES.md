@@ -75,3 +75,7 @@ Coverage uses club-season profiles unless specified. The 823 second labels are b
 | Total | 2,854 | 823 | 2,588 | 212 | 1,443 | 294 | 1,199 |
 
 Undated metadata covers 2,452 unique players. Multiple inferred lenses occur in 294 profiles across 293 unique players. There are 1,759 outfield lens assignments because profiles can meet multiple rules. These counts precede the 900-minute default recommendation filter and do not measure positional accuracy. [Role methodology and evaluation](SIMILARITY_ENGINE.md#functional-role-evaluation)
+
+## Historical lineup release
+
+The audited lineup evidence is now used for the local 2024–25 domestic position distributions. The earlier missing-lineup observation above reflects the original input inventory. Read the [lineup audit](LINEUP_DATA_EVALUATION.md) for verified joins and limits and the [production methodology](SIMILARITY_ENGINE.md) for the current eligibility policy. Third-party usage rights remain unconfirmed.

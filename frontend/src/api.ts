@@ -39,6 +39,7 @@ export interface DatasetMetadata {
 }
 export interface SimilarityParams {
   profile_id: number
+  template?: string
   competition_ids: number[]
   club_id?: number
   min_age?: number
@@ -67,6 +68,16 @@ export interface AnalysisRole {
   compatible_positions: string[]
   roles: RoleEvidence[]
   explanation: string
+  position_evidence: PositionEvidence | null
+}
+export interface PositionEvidence {
+  confidence: string
+  total_starts: number
+  primary_position: string | null
+  primary_family: string | null
+  families: Record<string, number>
+  source: string
+  distribution: { position: string; family: string | null; starts: number; share: number; established: boolean }[]
 }
 export interface FeatureDifference {
   metric: string; unit: string; reference: number; candidate: number
@@ -91,6 +102,7 @@ export interface SimilarityResults {
   empty_reason: string | null
   recommendations: { profile: Performance; score: number; feature_coverage: number
     recorded_positions: string[]
+    position_evidence: PositionEvidence | null
     role_compatibility: { status: 'verified_direct' | 'verified_versatile' | 'inferred' | 'insufficient_evidence' | 'incompatible'
       evidence: RoleEvidence | null; explanation: string }
     style_similarity: number; performance_similarity: number; league_compatibility: number; ranking_score: number

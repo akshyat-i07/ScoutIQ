@@ -12,6 +12,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from scoutiq_api.analysis_roles import assess_compatibility, resolve_role
+from scoutiq_api.position_evidence import start_counts
 from scoutiq_api.queries import performance_query
 from scoutiq_api.similarity import InsufficientData, RANKING_WEIGHTS, fit_space, rank_neighbors
 from scoutiq_api.similarity_dimensions import feature_ids, group_space, observed_vector
@@ -135,17 +136,13 @@ def v1(template, role, stats):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--version", choices=("v1", "v2"), default="v1")
     args = parser.parse_args()
-    compatibility = v1
-    if args.version == "v2":
-        from scripts.similarity_v2 import experimental_compatibility
-        compatibility = experimental_compatibility
     with Session(database_engine()) as session:
         session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
         rows = session.execute(performance_query().where(Season.label == "2024-25")
                                .order_by(PlayerSeasonStats.id)).all()
-        metadata = dict(version=args.version, database=session.scalar(text("SELECT current_database()")),
+        starts = start_counts(session)
+        metadata = dict(version="final", database=session.scalar(text("SELECT current_database()")),
                         revision=session.scalar(text("SELECT version_num FROM alembic_version")),
                         identities=session.scalar(select(func.count()).select_from(ExternalPlayerIdentity)),
                         valuations=session.scalar(select(func.count()).select_from(MarketValuation)),
@@ -154,7 +151,7 @@ def main():
         totals = Counter()
         with gzip.open(args.output, "wt", encoding="utf8") as output:
             output.write(json.dumps({"metadata":metadata})+"\n")
-            for entry in evaluate(rows, compatibility):
+            for entry in evaluate(rows, v1, role_resolver=lambda p: resolve_role(p, starts.get(p.id, {}))):
                 output.write(json.dumps(entry, allow_nan=False, ensure_ascii=False)+"\n")
                 for mode in RANKING_WEIGHTS:
                     count = len(entry["modes"].get(mode, {}).get("results", []))

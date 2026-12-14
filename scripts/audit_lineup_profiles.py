@@ -16,34 +16,7 @@ from scoutiq_ingest.metrics import METRICS
 from scripts.audit_lineup_source import OUT, read
 from scripts.similarity_experiment import fingerprint
 
-FAMILIES = {
-    "Goalkeeper": "gk", "Centre-Back": "cb", "Sweeper": "cb",
-    "Left-Back": "fb", "Right-Back": "fb", "Left Wing-Back": "fb", "Right Wing-Back": "fb",
-    "Defensive Midfield": "cdm", "Central Midfield": "cm", "Attacking Midfield": "cam",
-    "Left Midfield": "wing", "Right Midfield": "wing", "Left Winger": "wing", "Right Winger": "wing",
-    "Centre-Forward": "st", "Second Striker": "st",
-}
-
-
-def profile_evidence(positions, conflicts, primary_min=5, secondary_min=3, share=.20, preferred=None):
-    totals = Counter()
-    for label, count in positions.items():
-        if label in FAMILIES:
-            totals[FAMILIES[label]] += count
-    count = sum(positions.values())
-    primary = max(totals, key=lambda role: (totals[role], role)) if totals else None
-    # Evidence for either tied family remains usable. The existing lens is
-    # a deterministic tie-breaker only when the start counts support it.
-    primary_set = {k for k,v in totals.items() if primary is not None and v==totals[primary]}
-    if preferred in primary_set:
-        primary = preferred
-    supported = sorted(role for role,n in totals.items()
-                       if n>=secondary_min and n/count>=share)
-    if conflicts or (totals.get("gk") and len(totals)>1):
-        return "conflicting", None, []
-    if primary is None or totals[primary]<primary_min or primary not in supported:
-        return "insufficient" if count else "missing", None, []
-    return "recorded_starts", primary, supported
+from scoutiq_api.position_evidence import summarize_positions
 
 
 def load_profile_rows(session):
@@ -67,11 +40,14 @@ def main():
         for player,external in db.execute(select(ExternalPlayerIdentity.player_id,ExternalPlayerIdentity.external_id)
                 .join(DatasetProvider).where(DatasetProvider.code=="transfermarkt-kaggle")):
             links[player].add(external)
-    with gzip.open(".phase2/similarity-v1.jsonl.gz","rt",encoding="utf8") as stream:
-        baseline=json.loads(next(stream))["metadata"]
-        missing_role={r["profile_id"] for l in stream if (r:=json.loads(l))["reason"]=="reference_role_evidence"}
     snapshot=fingerprint(rows)
-    assert snapshot==baseline["snapshot"], "The active performance snapshot differs from the prior V1 audit."
+    missing_role = set()
+    historical_run = OUT.parent / "similarity-v1.jsonl.gz"
+    if historical_run.is_file():
+        with gzip.open(historical_run,"rt",encoding="utf8") as stream:
+            baseline=json.loads(next(stream))["metadata"]
+            if snapshot == baseline["snapshot"]:
+                missing_role={r["profile_id"] for l in stream if (r:=json.loads(l))["reason"]=="reference_role_evidence"}
     output={}
     for stats,player,club,league,season,*_ in rows:
         external=next(iter(links[player.id])) if len(links[player.id])==1 else None
@@ -81,26 +57,25 @@ def main():
         positions=Counter(p for _,p,_ in entries)
         conflict=conflicts[external,match,league.code]
         role=resolve_role(stats)
-        quality, primary, compatible=profile_evidence(positions,conflict,preferred=role.template)
+        evidence = summarize_positions(positions, role.template)
+        quality = "conflicting" if conflict else evidence.confidence
+        primary = None if conflict else evidence.primary_family
+        compatible = [] if conflict else sorted(evidence.families)
         total=sum(positions.values())
         output[stats.id]=dict(profile_id=stats.id,player_id=player.id,tm_id=external,tm_club=match,
                               name=player.display_name,club=club.name,league=league.name,season=season.label,
                               minutes=stats.minutes,broad=stats.position,v1=role.template,v1_basis=role.basis,
                               starts=positions,shares={k:v/total for k,v in positions.items()},sample=total,
                               confidence=quality,primary_family=primary,
-                              primary_position=max(positions,key=positions.get) if positions else None,
-                              secondary_positions=sorted(p for p,n in positions.items() if n>=3 and n/total>=.20
-                                                         and p!=max(positions,key=positions.get)),
+                              primary_position=evidence.primary_position,
+                              secondary_positions=[item.position for item in evidence.distribution
+                                                   if item.established and item.position != evidence.primary_position],
                               compatible=compatible,conflicts=conflict,v1_conflict=bool(primary and role.template not in compatible),
                               reason=None if primary else "missing_external_identity" if not external else
                               "ambiguous_historical_club" if not match else quality,missing_role_v1=stats.id in missing_role,
                               associated_match_minutes=dict((p,sum(m for _,label,m in entries if label==p)) for p in positions))
     (OUT/"player-positions.json").write_text(json.dumps(dict(snapshot=snapshot,profiles=output),ensure_ascii=False),encoding="utf8")
     print("snapshot",snapshot,"profiles",len(rows),"unique",len({r[0].player_id for r in rows}),"metric registry",len(METRICS))
-    options=((3,2,.10),(5,3,.20),(8,5,.25))
-    for minimum,secondary,share in options:
-        values=[profile_evidence(r["starts"],r["conflicts"],minimum,secondary,share) for r in output.values()]
-        print((minimum,secondary,share), Counter(v[0] for v in values),sum(len(v[2])>1 for v in values))
     for group, subset in (("all",list(output.values())),
                           ("linked",[p for p in output.values() if p["tm_id"]]),
                           ("900",[p for p in output.values() if p["minutes"]>=900]),

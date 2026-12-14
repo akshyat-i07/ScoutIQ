@@ -17,6 +17,7 @@ type Reference = Pick<Performance, 'profile_id' | 'club' | 'competition' | 'comp
 
 interface SimilaritySession {
   reference?: Reference
+  analysisPosition?: string
   leagueIds?: number[]
   sort: keyof typeof similaritySorts
   rankingMode: SimilarityRanking

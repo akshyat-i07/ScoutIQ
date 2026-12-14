@@ -17,3 +17,7 @@ PostgreSQL must already be running, and the real database must already be migrat
 ## Explicit synthetic testing
 
 Automated tests use a separate `SCOUTIQ_TEST_DATABASE_URL`. For an interactive synthetic backend, explicitly run `.\start-backend.ps1 -Database scoutiq -Port 8000`. If you want a frontend for that backend, run `.\start-frontend.ps1 -BackendPort 8000` after stopping any existing Vite instance for this checkout. Normal startup uses the real database and reports failures when it is unavailable.
+
+## Final player similarity
+
+Profiles show recorded historical starting positions where available. Similarity selects an analysis position automatically and offers alternate supported families for versatile profiles. On a database from before the lineup integration, apply migration `0003` and use the [local ingestion and evaluation commands](docs/SIMILARITY_ENGINE.md#api-and-local-setup). Phase 3A awaits manual acceptance.

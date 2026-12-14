@@ -31,6 +31,4 @@ The operator authorized the local audit and import. After the Premier League pil
 
 ## Phase 3A — Player similarity
 
-The local similarity page and API use same-league or pooled cohorts, configurable playing time and historical recruitment filters. Phase 3B awaits review. [Method and evaluation](SIMILARITY_ENGINE.md)
-
-The universal similarity review adds role-specific statistical groups, bounded reference weights and an agreement gate. Manual approval of the revised Phase 3A workflow is required before resuming Phase 3B or Phase 4. Recruitment should call the shared role compatibility service. [Evaluation and regression results](SIMILARITY_ENGINE.md#universal-grouped-similarity)
+Implementation complete and awaiting manual acceptance. The live engine uses PostgreSQL starting-position evidence, automatic roles and optional supported overrides. Phase 3B and Phase 4 remain paused. [Method and verification](SIMILARITY_ENGINE.md)

@@ -1,5 +1,6 @@
 """Stream the pinned local exports. No database writes."""
 import csv
+from hashlib import file_digest
 from collections import Counter, defaultdict
 from datetime import date
 import json
@@ -35,6 +36,7 @@ def in_scope(game):
 
 def audit():
     start = perf_counter()
+    OUT.mkdir(parents=True, exist_ok=True)
     players = {r["player_id"]:r["sub_position"] for r in read("players")}
     clubs = {r["club_id"] for r in read("clubs")}
     games = {r["game_id"]:r for r in read("games")}
@@ -134,7 +136,9 @@ def audit():
     by_player=defaultdict(set)
     for p,c,l,g,pos,m in safe:
         by_player[p].add(pos)
-    report=dict(inventory=inventory,counts=counts,positions=positions,types=kinds,positions_by_type=positions_by_type,
+    with (ROOT/"game_lineups.csv").open("rb") as stream:
+        digest = file_digest(stream,"sha256").hexdigest()
+    report=dict(lineup_sha256=digest,inventory=inventory,counts=counts,positions=positions,types=kinds,positions_by_type=positions_by_type,
                 coverage=coverage,unique=[len(pu),len(gu),len(cu)],dates=[earliest,latest],position_conflicts=len(conflicts),
                 scoped_counts=scoped_counts,scope_games=Counter(g["competition_id"] for g in scope.values()),
                 supported_starts=len(safe),variable_players=sum(len(x)>1 for x in by_player.values()),

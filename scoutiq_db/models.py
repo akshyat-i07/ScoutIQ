@@ -168,3 +168,18 @@ class ShortlistEntry(Base):
     shortlist_id = mapped_column(ForeignKey("shortlists.id"), primary_key=True)
     player_id = mapped_column(ForeignKey("players.id"), primary_key=True, index=True)
     created_at = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class LineupStart(Base):
+    """Appearance-supported recorded starting position for a historical stint."""
+    __tablename__ = "lineup_starts"
+    __table_args__ = (
+        CheckConstraint("match_minutes > 0", name="positive_match_minutes"),
+        CheckConstraint("external_game_id > 0", name="positive_game_id"),
+    )
+
+    profile_id = mapped_column(ForeignKey("player_season_stats.id"), primary_key=True)
+    external_game_id = mapped_column(BigInteger, primary_key=True)
+    match_date = mapped_column(Date, nullable=False)
+    position = mapped_column(String(32), nullable=False)
+    match_minutes = mapped_column(Integer, nullable=False)
+    source_digest = mapped_column(String(64), nullable=False)

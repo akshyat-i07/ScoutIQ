@@ -1,5 +1,8 @@
 # Historical lineup data and V3 similarity evaluation
 
+> Historical investigation. Reproduce the retired experimental commands from Git tag scoutiq-pre-lineup-integration. The live application is documented in [SIMILARITY_ENGINE.md](SIMILARITY_ENGINE.md).
+
+
 ## Scope and checkpoint
 
 The previous finding about a missing lineup export applied to the files available at that time. The current local copy contains `data/raw/transfermarket/game_lineups.csv`. The active similarity algorithm remains V1. V2 and both earlier evaluation archives were preserved. The Git workspace was clean at the start of this audit at commit `6201d23287a43353c4aaef1a1cb6fbd3500ab3a2`. The tracked commit and the private SHA-256 manifest in `.phase2/lineup-audit/checkpoint.txt` identify the baseline. To recover a later edited file, compare the current copy with `git show 6201d23:path/to/file`, then selectively restore the desired changes after preserving newer work. No production rollback is needed.

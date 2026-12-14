@@ -98,3 +98,7 @@ Run the existing Alembic setup for the real database, then run the following loc
 ```
 
 The transaction reconciles the pinned league, canonical club and external stint identity, and checks the original minutes, goals, assists and xG before writing. It requires every existing profile in scope to match and rejects conflicting observations. The first backfill updated 2,854 profiles. A replay updated zero. The command also accepts `--clubs` and optional `--league` arguments. The synthetic database needs the schema migration only. [Metric registry and audit matrix](METRICS.md)
+
+## Historical starting positions
+
+Alembic revision `0003` adds `lineup_starts`. Its composite primary key is historical performance profile plus Transfermarkt game ID. The profile foreign key supplies the player, club, season, competition and statistics provider. Game date, recorded position, associated match minutes and source hash track reproducibility. The primary key supports profile replays and grouped distribution queries. Primary/secondary status and shares are computed from the rows so thresholds can change without rewriting history. [Import and rollback workflow](SIMILARITY_ENGINE.md#api-and-local-setup)

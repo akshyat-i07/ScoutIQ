@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, true
 
 from scoutiq_db.models import Competition, DatasetProvider, PlayerSeasonStats, Season
-from scoutiq_ingest.metrics import DEFAULT_MINUTES, METRICS, TEMPLATES
+from scoutiq_ingest.metrics import DEFAULT_MINUTES, METRICS
 
-from .analysis_roles import GROUPS, AnalysisRole, RoleCompatibility, assess_compatibility, resolve_role, select_role
+from .analysis_roles import AnalysisRole, RoleCompatibility, assess_compatibility, resolve_role, select_role
+from .position_evidence import PositionEvidence, start_counts
 from .dependencies import DB
 from .queries import eligible_observation, filtered_performances, performance_query, serialize_performance, valuation_provider_code
 from .schemas import Performance, SearchFilters
@@ -66,6 +67,7 @@ class Recommendation(BaseModel):
     profile: Performance
     role_compatibility: RoleCompatibility
     recorded_positions: list[str]
+    position_evidence: PositionEvidence | None = None
     score: float
     style_similarity: float
     performance_similarity: float
@@ -121,7 +123,8 @@ def reference_profile(session, profile_id):
 @router.get("/similarity/role", response_model=AnalysisRole)
 def similarity_role(profile_id: Annotated[int, Query(gt=0, le=2_147_483_647)], session: DB):
     """Explain the local evidence used to choose an analysis role."""
-    return resolve_role(reference_profile(session, profile_id)[0])
+    stats = reference_profile(session, profile_id)[0]
+    return resolve_role(stats, start_counts(session, [profile_id]).get(profile_id, {}))
 
 
 @router.head("/similarity", response_model=SimilarityResults, include_in_schema=False)
@@ -130,18 +133,14 @@ def find_similar(filters: Annotated[SimilarityFilters, Query()], session: DB):
     """Rank eligible historical profiles with cosine or experimental contextual weighting."""
     reference = reference_profile(session, filters.profile_id)
     stats, _, _, competition, season, source, _ = reference
-    analysis = resolve_role(stats)
+    analysis = resolve_role(stats, start_counts(session, [stats.id]).get(stats.id, {}))
     manual = filters.template is not None
     if manual:
         override = assess_compatibility(filters.template, analysis)
-        if not override.eligible and not set(analysis.recorded_positions) & GROUPS[filters.template]:
-            raise HTTPException(422, "Choose a template compatible with the reference player's broad position.")
-        if override.evidence:
-            analysis = select_role(analysis.recorded_positions, analysis.roles, override.evidence)
-        else:
-            analysis = AnalysisRole(recorded_positions=analysis.recorded_positions, template=filters.template,
-                                    label=TEMPLATES[filters.template][0], basis="broad_fallback",
-                                    compatible_positions=sorted(GROUPS[filters.template]), explanation=override.explanation)
+        if not override.evidence:
+            raise HTTPException(422, "Choose an analysis position supported by the reference profile's evidence.")
+        analysis = select_role(analysis.recorded_positions, analysis.roles, override.evidence).model_copy(
+            update={"position_evidence": analysis.position_evidence})
         if filters.competition_ids is None and filters.scope == "reference_league" and filters.competition_id not in (None, competition.id):
             raise HTTPException(422, "Choose pooled scope to recruit from a different league.")
 
@@ -202,13 +201,14 @@ def find_similar(filters: Annotated[SimilarityFilters, Query()], session: DB):
         return result
 
     cohort = session.execute(performance_query().where(*criteria).order_by(PlayerSeasonStats.id)).all()
+    positions = start_counts(session, [row[0].id for row in cohort])
     vectors, evidence = {}, {}
     for candidate, *_ in cohort:
-        role = resolve_role(candidate)
+        role = resolve_role(candidate, positions.get(candidate.id, {}))
         compatibility = assess_compatibility(template, role)
         if compatibility.eligible:
             vectors[candidate.id] = observed_vector(candidate, template)
-            evidence[candidate.id] = (role.recorded_positions, compatibility)
+            evidence[candidate.id] = (role.recorded_positions, compatibility, role.position_evidence)
     target = observed_vector(stats, template)
     try:
         space = fit_space(target, list(vectors.values()))
@@ -266,10 +266,11 @@ def find_similar(filters: Annotated[SimilarityFilters, Query()], session: DB):
         rows.update({row[0].id: row for row in session.execute(winners)})
     for entry in neighbours:
         similar, different = explain(ids, space, target, vectors[entry.profile_id], entry.scaled)
-        recorded, compatibility = evidence[entry.profile_id]
+        recorded, compatibility, historical = evidence[entry.profile_id]
         result.recommendations.append(Recommendation(
             profile=serialize_performance(rows[entry.profile_id]), score=entry.score,
             recorded_positions=recorded, role_compatibility=compatibility,
+            position_evidence=historical,
             style_similarity=entry.style_similarity, performance_similarity=entry.performance_similarity,
             league_compatibility=entry.league_compatibility, ranking_score=entry.ranking_score,
             group_agreement=dict(entry.group_agreement),

@@ -5,6 +5,26 @@ import { HistoryChart } from '../components/HistoryChart'
 import { CompareButton, DatasetBadge, Heading, SaveButton, Status } from '../components/Ui'
 import { ageLabel, number, role } from '../format'
 import { historyQuery, profileQuery } from '../state'
+import { api } from '../api'
+
+function StartingPositions({ profileId, season, competition }: { profileId: number; season: string; competition: string }) {
+  const query = useQuery({ queryKey: ['similarity-role', 'lineup-positions', profileId],
+    queryFn: () => api.similarityRole(profileId) })
+  const evidence = query.data?.position_evidence
+  return <section className="panel dashboard-section">
+    <div className="panel-heading"><h2>Recorded starting positions</h2><small>{competition} · {season}</small></div>
+    {!query.data ? <Status loading={query.isPending} error={query.error} retry={() => query.refetch()} />
+      : evidence?.total_starts ? <>
+        <p className="data-note">{evidence.total_starts} starts · {evidence.primary_position ? `Primary ${evidence.primary_position}` : 'Insufficient evidence for a primary position'}</p>
+        <ul>{evidence.distribution.map((entry) => <li key={entry.position}>
+          <span>{entry.position} · {entry.starts} starts · {(entry.share * 100).toFixed(1)}%</span>
+          {entry.position !== evidence.primary_position && <small className="cell-note">{entry.established ? 'Established secondary position' : 'Limited experience'}</small>}
+          <progress aria-label={entry.position} max={1} value={entry.share} />
+        </li>)}</ul>
+        <p className="data-note">{evidence.source}. Shares measure starts. Performance statistics cover the whole club-season.</p>
+      </> : <p className="data-note">Recorded starting positions are unavailable. {query.data.basis === 'inferred' && `Statistical analysis suggests ${query.data.label}.`}</p>}
+  </section>
+}
 
 export function ProfilePage() {
   const { id } = useParams()
@@ -36,6 +56,7 @@ export function ProfilePage() {
         <div><small>Age at season end</small><strong>{ageLabel(row)}</strong></div>
         <DatasetBadge rows={[row]} />
       </section>
+      <StartingPositions profileId={row.profile_id} season={row.season} competition={row.competition} />
       <section className="panel dashboard-section">
         <div className="panel-heading"><h2>Performance</h2><small>{row.provider} · {row.release}</small></div>
         <table><thead><tr><th scope="col">Metric</th><th scope="col">Total</th><th scope="col">Per 90</th></tr></thead><tbody>

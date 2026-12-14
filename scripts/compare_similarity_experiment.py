@@ -15,8 +15,8 @@ def load(path):
 def compare(baseline, experiment):
     old_meta, old = load(baseline)
     new_meta, new = load(experiment)
-    assert {k:v for k,v in old_meta.items() if k != "version"} == {
-        k:v for k,v in new_meta.items() if k != "version"}
+    inputs = {"database", "identities", "valuations", "snapshot", "min_minutes", "top_k", "leagues", "weights"}
+    assert {k:old_meta[k] for k in inputs} == {k:new_meta[k] for k in inputs}
     assert old.keys() == new.keys()
     summaries = {}
     for mode in old_meta["weights"]:

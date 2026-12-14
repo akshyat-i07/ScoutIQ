@@ -160,7 +160,7 @@ def test_openapi_contract_is_local():
 def test_similarity_request_validation_and_low_minutes(client):
     row = client.get("/api/v1/players?q=Ana&position=midfielder").json()["results"][0]
     path = "/api/v1/similarity"
-    filters = {"profile_id": row["profile_id"], "template": "cm", "min_minutes": 5000}
+    filters = {"profile_id": row["profile_id"], "min_minutes": 5000}
     response = client.get(path, params=filters)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "insufficient_data"
@@ -187,6 +187,33 @@ def test_similarity_scope_and_role_are_resolved_automatically(client):
     assert balanced["candidate_leagues"] == result.json()["candidate_leagues"]
     assert client.get(path, params={**params, "ranking_mode": "invalid"}).status_code == 422
     assert client.get(path, params={**params, "competition_ids": [2147483647]}).status_code == 422
+
+
+def test_lineup_import_and_supported_similarity_override(client, migrated_db):
+    from datetime import date
+    from scripts.import_lineup_starts import merge_starts
+
+    connection, _, _ = migrated_db
+    row = client.get("/api/v1/players?q=Ana&position=midfielder").json()["results"][0]
+    records = [
+        {"profile_id": row["profile_id"], "external_game_id": game, "match_date": date(2025, 5, 1),
+         "position": "Central Midfield" if game < 6 else "Defensive Midfield",
+         "match_minutes": 80, "source_digest": "a" * 64}
+        for game in range(1,9)
+    ]
+    with Session(bind=connection, join_transaction_mode="create_savepoint") as session:
+        assert merge_starts(session, records) == 8
+        assert merge_starts(session, records) == 0
+        session.commit()
+    path = "/api/v1/similarity"
+    params = {"profile_id": row["profile_id"]}
+    role = client.get(path+"/role", params=params).json()
+    assert role["template"] == "cm"
+    assert role["position_evidence"]["families"] == {"cm":5,"cdm":3}
+    response = client.get(path, params={**params,"template":"cdm","min_minutes":5000})
+    assert response.status_code == 200
+    assert response.json()["analysis_role"]["template"] == "cdm"
+    assert client.get(path, params={**params,"template":"fb"}).status_code == 422
 
 
 

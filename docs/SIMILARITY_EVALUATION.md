@@ -1,5 +1,8 @@
 # ScoutIQ similarity evaluation
 
+> Historical investigation. Reproduce the retired experimental commands from Git tag scoutiq-pre-lineup-integration. The live application is documented in [SIMILARITY_ENGINE.md](SIMILARITY_ENGINE.md).
+
+
 ## Decision and safety
 
 V1 remains the only application engine. The offline V2 module has no HTTP route or production import. Both application phases after similarity remain paused. This workspace has no Git repository or history. Git status and log both failed with “not a git repository,” so tracked and untracked status could not be established. Before edits, the source, tests, docs and startup configuration were copied to the private `.phase2/similarity-checkpoint` directory. The manifest SHA-256 is `803526334FDFFF54E58A30395626912F67A604F24285EA61349655C4B3CFACCF`. Database data, dependency trees, ignored data and credential files were excluded. To recover a file if later needed, compare it with the same relative path in the checkpoint, verify its SHA-256 against `sha256.txt` and selectively restore that file after preserving any newer edits. No rollback is needed to continue serving V1.

@@ -73,3 +73,7 @@ See [DATABASE.md](DATABASE.md) for the implemented schema, migrations, synthetic
 ## Implemented Phase 2A API
 
 [BACKEND.md](BACKEND.md) records the implemented endpoint contract, Swagger setup, current performance columns and configurable CSV adapter. Active profiles use the newest version per source and club-season. The PostgreSQL schema is unchanged.
+
+## Final Phase 3A application path
+
+FastAPI reads recorded starts from PostgreSQL, derives position evidence through the shared resolver, then builds a reference cohort and ranks filtered unique candidates. React requests the evidence through the same similarity API used for rankings. Historical lineup auditing and importing run separately from application requests. [Similarity architecture and contract](SIMILARITY_ENGINE.md)

@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from scoutiq_ingest.metrics import METRICS, TEMPLATES
+from .position_evidence import PositionEvidence, summarize_positions
 
 
 FALLBACK = {"forward": "st", "midfielder": "cm", "defender": "cb"}
@@ -35,6 +36,7 @@ class AnalysisRole(BaseModel):
     compatible_positions: list[str]
     roles: list[RoleEvidence] = Field(default_factory=list)
     explanation: str = ""
+    position_evidence: PositionEvidence | None = None
 
 
 class RoleCompatibility(BaseModel):
@@ -47,7 +49,7 @@ class RoleCompatibility(BaseModel):
         return self.status in {"verified_direct", "verified_versatile", "inferred"}
 
 
-def resolve_role(profile, *, cb_clearances=CB_CLEARANCES):
+def infer_role(profile, *, cb_clearances=CB_CLEARANCES):
     primary = profile.position
     observations = profile.metric_observations or {}
     recorded = observations.get("_recorded_positions") or [primary]
@@ -137,6 +139,31 @@ def select_role(recorded, roles, evidence):
     return AnalysisRole(recorded_positions=recorded, roles=roles, template=evidence.template,
                         label=evidence.label, basis=evidence.basis,
                         compatible_positions=sorted(GROUPS[evidence.template]), explanation=evidence.explanation)
+
+
+def resolve_role(profile, starts=None, *, cb_clearances=CB_CLEARANCES):
+    original = infer_role(profile, cb_clearances=cb_clearances)
+    if starts is None:
+        return original
+    evidence = summarize_positions(starts, original.template)
+    primary = evidence.primary_family
+    if (evidence.confidence == "conflicting"
+            or primary and (primary == "gk") != (profile.position == "goalkeeper")
+            or not primary and evidence.total_starts >= 5):
+        return original.model_copy(update={
+            "basis": "broad_fallback", "roles": [], "position_evidence": evidence,
+            "explanation": "The recorded starts do not establish a compatible historical position.",
+        })
+    if primary is None:
+        return original.model_copy(update={"position_evidence": evidence, "explanation":
+            original.explanation + " Starting-position evidence is missing or limited."})
+    roles = [
+        RoleEvidence(template=family, label=TEMPLATES[family][0], basis="verified", source=evidence.source,
+                     explanation=f"Recorded lineup evidence includes {count} of {evidence.total_starts} starts in this family.")
+        for family,count in sorted(evidence.families.items())
+    ]
+    chosen = next(role for role in roles if role.template == primary)
+    return select_role(original.recorded_positions, roles, chosen).model_copy(update={"position_evidence": evidence})
 
 
 def assess_compatibility(template, candidate):

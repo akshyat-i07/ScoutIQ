@@ -8,21 +8,6 @@ import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity, euclidean_distances
 from sklearn.preprocessing import RobustScaler, StandardScaler
 
-from scoutiq_ingest.metrics import METRICS
-
-# Choose different aspects of a role instead of giving several votes to closely
-# related measures such as goals, xG, shots and conversion.
-FEATURES = {
-    "st": ("npxg", "finishing", "keys", "box_touches", "aerial", "takeons"),
-    "wing": ("npg", "xag", "carries", "takeon_pct", "box_crosses", "received"),
-    "cam": ("xag", "through", "progress", "carries", "takeons", "npg"),
-    "cm": ("pass_pct", "progress", "carries", "keys", "interceptions", "dispossessed"),
-    "cdm": ("tackles_won", "interceptions", "recoveries", "aerial", "pass_pct", "progress"),
-    "cb": ("tackles_won", "interceptions", "clearances", "aerial", "pass_pct", "progress"),
-    "fb": ("tackles_won", "interceptions", "carries", "progress", "box_crosses", "takeons"),
-    "gk": ("psxg", "crosses_stopped", "sweeps", "launched", "distance"),
-}
-
 COVERAGE = 0.8
 MIN_COHORT = 5
 EPSILON = 1e-12
@@ -36,12 +21,6 @@ RANKING_WEIGHTS = {
 
 class InsufficientData(ValueError):
     """There is no usable shared feature space for this request."""
-
-
-def feature_vector(profile, template):
-    fields = profile.metric_observations or {}
-    values = [METRICS[key].value(fields, profile.minutes) for key in FEATURES[template]]
-    return np.array([float(value) if value is not None else np.nan for value in values])
 
 
 @dataclass(frozen=True)

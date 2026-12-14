@@ -38,15 +38,15 @@ export function Similarity() {
   const state = useSimilaritySession()
   const [searchKey, setSearchKey] = useState(0)
   const { session, update, clear } = state
-  const { reference, leagueIds, sort, rankingMode, draft, budgets, minimumMinutes, topK, submitted, expanded } = session
+  const { reference, analysisPosition, leagueIds, sort, rankingMode, draft, budgets, minimumMinutes, topK, submitted, expanded } = session
   const cutoff = draft.valuation_as_of ?? dataset.data?.valuation_as_of ?? ''
   const results = useQuery({
-    ...similarityCache, queryKey: ['similarity', 'adaptive-retrieval', submitted], enabled: Boolean(submitted),
+    ...similarityCache, queryKey: ['similarity', 'lineup-positions', submitted], enabled: Boolean(submitted),
     // Let a keyed request finish across route transitions so a remount can reuse it.
     queryFn: () => api.similarity(submitted!),
   })
   const roleInfo = useQuery({
-    ...similarityCache, queryKey: ['similarity-role', 'adaptive-retrieval', reference?.profile_id],
+    ...similarityCache, queryKey: ['similarity-role', 'lineup-positions', reference?.profile_id],
     enabled: Boolean(reference && (!submitted || results.isError)),
     queryFn: () => api.similarityRole(reference!.profile_id),
   })
@@ -105,7 +105,7 @@ export function Similarity() {
       <form className="budget-form" onSubmit={(event) => {
         event.preventDefault()
         if (!reference || !currentRole?.template || !selectedLeagues.length || error || !validCutoff(cutoff) || !dataset.data) return
-        const parameters = { ...checked.filters, profile_id: reference.profile_id,
+        const parameters = { ...checked.filters, profile_id: reference.profile_id, template: analysisPosition,
           competition_ids: [...selectedLeagues].sort((a, b) => a - b), min_minutes: minutes,
           top_k: limit, min_value_eur: low.euros, max_value_eur: high.euros, valuation_as_of: cutoff, ranking_mode: rankingMode }
         if (JSON.stringify(parameters) === JSON.stringify(submitted)) void results.refetch()
@@ -114,11 +114,12 @@ export function Similarity() {
         <PlayerSearch key={searchKey} label="Find a reference player" onSelect={(row) => {
           const { profile_id, club, competition, competition_id, season, minutes, player } = row
           update({ reference: { profile_id, club, competition, competition_id, season, minutes,
-            player: { id: player.id, display_name: player.display_name } }, submitted: undefined, expanded: undefined })
+            player: { id: player.id, display_name: player.display_name } }, analysisPosition: undefined, submitted: undefined, expanded: undefined })
         }} />
         {reference && <p className="data-note"><Link className="player-link" to={`/players/${reference.player.id}?profile=${reference.profile_id}`}>{reference.player.display_name}</Link> · {reference.club} · {reference.competition} · {reference.season} · {number(reference.minutes)} minutes</p>}
         {reference && (currentRole ? <p className="data-note" aria-label="Analysis role">
-            Recorded primary group {role(currentRole.recorded_positions[0])}
+            Recorded primary {currentRole.position_evidence?.primary_position ?? role(currentRole.recorded_positions[0])}
+            {Boolean(currentRole.position_evidence?.total_starts) && <> · {currentRole.position_evidence?.total_starts} recorded starts</>}
             {currentRole.recorded_positions.length > 1 && <> · Secondary groups {currentRole.recorded_positions.slice(1).map(role).join(', ')}</>}
             {' · '}Analysis role <strong>{currentRole.label}</strong>
             {' · '}{ { verified: 'Verified group', inferred: 'Statistically inferred', broad_fallback: 'Insufficient role evidence' }[currentRole.basis]}
@@ -128,6 +129,19 @@ export function Similarity() {
           </p> : roleInfo.isError ? <Status error={roleInfo.error} retry={() => roleInfo.refetch()} />
             : <p className="data-note" role="status">Resolving analysis role…</p>)}
         <div className="filter-grid similarity-filters">
+          {(currentRole?.position_evidence && Object.keys(currentRole.position_evidence.families).length > 1 ||
+            analysisPosition) && <label>Analysis position<select value={analysisPosition ?? ''} onChange={(event) => {
+              const template = event.target.value || undefined
+              update({ analysisPosition: template, submitted: submitted ? { ...submitted, template } : undefined,
+                expanded: undefined })
+            }}>
+            <option value="">Automatic</option>
+            {currentRole?.roles.filter((item) => currentRole.position_evidence?.families[item.template]).map((item) => {
+              const evidence = currentRole.position_evidence!
+              const starts = evidence.families[item.template]
+              return <option key={item.template} value={item.template}>{item.label} · {starts} starts ({(100 * starts / evidence.total_starts).toFixed(1)}%)</option>
+            })}
+          </select></label>}
           <details className="league-picker">
             <summary>Leagues <span className="cell-note">{allSelected ? 'All leagues' : `${selectedLeagues.length} selected`}</span></summary>
             <fieldset aria-label="Leagues">
@@ -161,7 +175,7 @@ export function Similarity() {
               submitted: submitted ? { ...submitted, ranking_mode: mode } : undefined })
           }}>{Object.entries(rankingLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         </div>
-        <p className="data-note">Role matches use season evidence. Inferred roles describe statistical resemblance. Market values are dated estimates.</p>
+        <p className="data-note">Position evidence uses recorded starts. Performance statistics cover the whole club-season. Market values are dated estimates.</p>
         {(selectedLeagues.length > 1 || (reference && !selectedLeagues.includes(reference.competition_id))) && <p className="data-note">Pooled comparisons do not adjust for differences in league strength.</p>}
         {reference && reference.minutes < minutes && <p className="inline-error" role="status">The reference profile has fewer minutes than the selected minimum.</p>}
         {dataset.isError && <Status error={dataset.error} retry={() => dataset.refetch()} />}
@@ -197,8 +211,8 @@ export function Similarity() {
                 ])
                 return <Fragment key={id}>
                   <tr><td>{rank}</td><td><PlayerName row={row} /></td><td>{row.club}</td><td>{row.competition}</td>
-                    <td>{ageLabel(row, true)}</td><td>{role(record.recorded_positions[0])}
-                      {record.recorded_positions.length > 1 && <small className="cell-note">Secondary {record.recorded_positions.slice(1).map(role).join(', ')}</small>}
+                    <td>{ageLabel(row, true)}</td><td>{record.position_evidence?.primary_position ?? role(record.recorded_positions[0])}
+                      {record.role_compatibility.status === 'verified_versatile' && <small className="cell-note">Established alternate family</small>}
                       <small className="cell-note">{record.role_compatibility.evidence?.label} · {record.role_compatibility.status === 'inferred' ? 'Inferred' : 'Verified'}</small>
                     </td><td>{number(row.minutes)}</td>
                     <td><EligibleEstimate item={row.eligible_valuation} /></td>
