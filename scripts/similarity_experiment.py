@@ -30,9 +30,10 @@ def fingerprint(rows):
     return digest.hexdigest()
 
 
-def evaluate(rows, compatibility):
+def evaluate(rows, compatibility, *, role_resolver=resolve_role, reference_ids=None,
+             recruitment_ids=None):
     profiles = {row[0].id: row for row in rows}
-    roles = {key: resolve_role(row[0]) for key, row in profiles.items()}
+    roles = {key: role_resolver(row[0]) for key, row in profiles.items()}
     populations, pools = {}, {}
     for key, (stats, _, _, league, _, provider, _) in profiles.items():
         if stats.minutes < DEFAULT_MINUTES:
@@ -45,10 +46,13 @@ def evaluate(rows, compatibility):
             pools.setdefault((provider.id, lens.template), []).append(
                 (key, stats.player_id, observed_vector(stats, lens.template), league.id, evidence))
     for key, (stats, player, club, league, _, provider, _) in profiles.items():
+        if reference_ids is not None and key not in reference_ids:
+            continue
         start = perf_counter()
         role = roles[key]
         pool = pools.get((provider.id, role.template), [])
-        candidates = [item for item in pool if item[1] != player.id and item[4].eligible]
+        candidates = [item for item in pool if item[1] != player.id and item[4].eligible
+                      and (recruitment_ids is None or item[0] in recruitment_ids)]
         entry = dict(profile_id=key, player_id=player.id, name=player.display_name, club=club.name,
                      league=league.name, birth_year=player.birth_year, minutes=stats.minutes, position=stats.position,
                      role=role.model_dump(), initial=sum(p != player.id for p in populations.get(provider.id, [])),
