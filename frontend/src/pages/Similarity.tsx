@@ -79,11 +79,11 @@ export function Similarity() {
       submitted: undefined, expanded: undefined })
   }
 
-  const ordered = (results.data?.recommendations ?? []).map((record, index) => ({ record, rank: index + 1 }))
+  const ordered = (results.data?.recommendations ?? []).map((record, index) => ({ record, originalRank: index + 1 }))
     .sort((a, b) => {
       const first = a.record.profile, second = b.record.profile
       const comparisons: Record<Sort, () => number> = {
-        rank: () => a.rank - b.rank,
+        rank: () => a.originalRank - b.originalRank,
         similarity_desc: () => b.record.score - a.record.score, similarity_asc: () => a.record.score - b.record.score,
         age_asc: () => compareNumbers(first.approximate_age, second.approximate_age),
         age_desc: () => compareNumbers(first.approximate_age, second.approximate_age, true),
@@ -92,7 +92,7 @@ export function Similarity() {
         minutes: () => second.minutes - first.minutes,
         name: () => alphabetical.compare(first.player.display_name, second.player.display_name),
       }
-      return comparisons[sort]() || a.rank - b.rank
+      return comparisons[sort]() || a.originalRank - b.originalRank
     })
 
   return <>
@@ -201,7 +201,7 @@ export function Similarity() {
           : <div className="table-scroll" role="region" aria-label="Similarity recommendations" tabIndex={0}>
             <table><thead><tr>{['Rank','Player','Club','League','Age','Position','Minutes','Market estimate','Cosine similarity','Actions']
               .map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-              <tbody>{ordered.map(({ record, rank }) => {
+              <tbody>{ordered.map(({ record }, index) => {
                 const row = record.profile
                 const id = row.profile_id
                 const open = expanded === id
@@ -210,7 +210,7 @@ export function Similarity() {
                   ['template', results.data.analysis_role.template ?? ''],
                 ])
                 return <Fragment key={id}>
-                  <tr><td>{rank}</td><td><PlayerName row={row} /></td><td>{row.club}</td><td>{row.competition}</td>
+                  <tr><td>{index + 1}</td><td><PlayerName row={row} /></td><td>{row.club}</td><td>{row.competition}</td>
                     <td>{ageLabel(row, true)}</td><td>{record.position_evidence?.primary_position ?? role(record.recorded_positions[0])}
                       {record.role_compatibility.status === 'verified_versatile' && <small className="cell-note">Established alternate family</small>}
                       <small className="cell-note">{record.role_compatibility.evidence?.label} · {record.role_compatibility.status === 'inferred' ? 'Inferred' : 'Verified'}</small>
