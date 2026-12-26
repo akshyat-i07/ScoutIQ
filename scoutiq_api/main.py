@@ -1,10 +1,14 @@
 """ScoutIQ's loopback-only application entry point."""
 
 from contextlib import asynccontextmanager
+import logging
+from time import perf_counter
+from uuid import uuid4
 from datetime import date
 from pathlib import Path as FilePath
 from typing import Annotated
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -22,6 +26,8 @@ from scoutiq_db.config import database_engine
 from scoutiq_db.models import Club, Competition, DatasetProvider, ExternalPlayerIdentity, MarketValuation, Player, PlayerSeasonStats, Shortlist, ShortlistEntry
 from scoutiq_ingest.metrics import DEFAULT_MINUTES, TEMPLATES
 from .comparison import analyse, profile_metrics
+from .gemini import api_key, configuration_status, safe_model
+from .observability import logger, request_id
 from .dependencies import DB, get_session
 
 from .queries import (
@@ -32,9 +38,11 @@ from .schemas import (
 )
 from .similarity_routes import router as similarity_router
 from .recruitment import router as recruitment_router
+from .ai_recruitment import router as ai_recruitment_router
 
 LOCAL_SHORTLIST = "Local shortlist"
-ASSETS = FilePath(__file__).resolve().parents[1] / ".phase2" / "node_modules" / "swagger-ui-dist"
+PROJECT_ROOT = FilePath(__file__).resolve().parents[1]
+ASSETS = PROJECT_ROOT / ".phase2" / "node_modules" / "swagger-ui-dist"
 PlayerId = Annotated[int, Path(gt=0, le=2_147_483_647)]
 
 
@@ -47,6 +55,10 @@ def require_player(session, player_id):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    load_dotenv(PROJECT_ROOT / ".env", override=False, interpolate=False, encoding="utf-8-sig")
+    logging.getLogger("uvicorn.access").disabled = True
+    logger.info("CONFIG root_env_present=%s; Gemini API key configured: %s; model=%s",
+                (PROJECT_ROOT / ".env").is_file(), "yes" if api_key() else "no", safe_model())
     engine = database_engine()
     app.state.sessions = sessionmaker(bind=engine)
     try:
@@ -66,6 +78,30 @@ app = FastAPI(
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
 app.include_router(similarity_router)
 app.include_router(recruitment_router)
+app.include_router(ai_recruitment_router)
+
+
+@app.middleware("http")
+async def log_http(request: Request, call_next):
+    correlation = uuid4().hex
+    token = request_id.set(correlation)
+    started = perf_counter()
+    try:
+        response = await call_next(request)
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        response.headers["X-ScoutIQ-Request-ID"] = correlation
+        logger.info("HTTP method=%s endpoint=%s status=%d duration_ms=%d",
+                    request.method, route, response.status_code, (perf_counter() - started) * 1000)
+        return response
+    finally:
+        request_id.reset(token)
+
+
+@app.get("/api/v1/ai/status", tags=["AI recruitment"])
+def ai_status():
+    return configuration_status()
+
+
 app.mount("/swagger-assets", StaticFiles(directory=ASSETS, check_dir=False), name="swagger-assets")
 
 
@@ -106,15 +142,21 @@ async def http_error(request: Request, error: StarletteHTTPException):
 
 @app.exception_handler(OperationalError)
 async def database_unavailable(_request, _error):
+    logger.warning("DATABASE connection unavailable")
     return JSONResponse(status_code=503, content={"detail": "The local database is unavailable."})
 
 
 @app.head("/health", tags=["System"], include_in_schema=False)
 @app.get("/health", tags=["System"])
 def health(session: DB, response: Response, request: Request):
-    response.headers["X-ScoutIQ-Database"] = session.scalar(text("SELECT current_database()"))
+    database = session.scalar(text("SELECT current_database()"))
+    response.headers["X-ScoutIQ-Database"] = database
     if request.scope.get("server"):
         response.headers["X-ScoutIQ-Backend-Port"] = str(request.scope["server"][1])
+    if not getattr(request.app.state, "database_ready", False):
+        request.app.state.database_ready = True
+        logger.info("DATABASE readiness verified database=%r port=%s", database,
+                    response.headers.get("X-ScoutIQ-Backend-Port", "-"))
     return {"status": "ok"}
 
 
@@ -202,12 +244,13 @@ def comparison_rows(profile_id, session):
 @app.head("/api/v1/comparisons/metrics", tags=["Comparison"], response_model=ComparisonAnalysis, include_in_schema=False)
 @app.get("/api/v1/comparisons/metrics", tags=["Comparison"], response_model=ComparisonAnalysis)
 def compare_metrics(
-    profile_id: Annotated[list[int], Query(min_length=2, max_length=3)],
+    profile_id: Annotated[list[int], Query(min_length=1, max_length=3)],
     template: Annotated[str, Query(min_length=1, max_length=8)],
     session: DB,
     competition_id: Annotated[int | None, Query(gt=0, le=2_147_483_647)] = None,
     min_minutes: Annotated[int, Query(ge=90, le=5000)] = DEFAULT_MINUTES,
 ):
+    """Benchmark one to three profiles against the existing comparison cohort."""
     if template not in TEMPLATES:
         raise HTTPException(422, "Choose a supported comparison template.")
     rows = comparison_rows(profile_id, session)

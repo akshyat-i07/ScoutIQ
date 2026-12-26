@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from scoutiq_api.recruitment import ATTRIBUTES, TEMPLATES, calculate_score, metric_percentile, normalized_weights, observed_values
+from scoutiq_api.recruitment import ATTRIBUTES, TEMPLATES, calculate_score, exclusion_reasons, metric_percentile, normalized_weights, observed_values
 from scoutiq_db.models import Competition, LineupStart, Player, PlayerSeasonStats, Season
 from scoutiq_ingest.metrics import METRICS, midrank
 from test_api import client  # noqa: F401
@@ -130,3 +130,64 @@ def test_position_budget_club_nationality_age_and_cohort_invariance(populated):
                           {"min_minutes":1100}):
         empty=http.post(PATH,json={**criteria,**filter_change}).json()
         assert empty["empty_reason"] and not empty["recommendations"]
+
+
+def test_full_population_pagination_name_filter_and_analysis(populated):
+    http, identity, _ = populated
+    whole = http.post(PATH, json=BASE).json()
+    first = http.post(PATH, json={**BASE, "limit":2}).json()
+    second = http.post(PATH, json={**BASE, "limit":2, "offset":2}).json()
+    assert whole["total_ranked"] == first["total_ranked"] == second["total_ranked"] == 7
+    assert first["recommendations"] + second["recommendations"] == whole["recommendations"][:4]
+    found = http.post(PATH, json={**BASE, "player_query":"ana ficcion", "include_analysis":True}).json()
+    candidate, = found["recommendations"]
+    expected = next(r for r in whole["recommendations"] if r["profile"]["player"]["id"] == identity)
+    assert found["matching_ranked"] == 1
+    assert found["cohort_size"] == whole["cohort_size"]
+    assert candidate["analysis"]["template"] == "Central midfielder"
+    assert any(item["values"][0]["percentile"] is None for item in candidate["analysis"]["metrics"])
+    assert next(item for item in candidate["analysis"]["metrics"] if item["id"] == "dispossessed")["values"][0]["value"] == 0
+    assert {**candidate, "analysis":None} == expected
+    missing = http.post(PATH, json={**BASE,"player_query":"Recruit fixture 0"}).json()
+    assert missing["matching_ranked"] == 0
+    assert missing["exclusions"] == {"missing":1, "exposure":0, "both":0}
+    assert missing["unscored_matches"][0]["reasons"] == {"Creativity":["missing"]}
+
+
+@pytest.mark.parametrize("sort,descending", [("attribute_asc", False), ("attribute_desc", True),
+                                             ("score_asc", False), ("name_desc", True)])
+def test_result_sort_across_pages_preserves_recruitment_ranks(populated, sort, descending):
+    http, _, _ = populated
+    ranked = http.post(PATH, json=BASE).json()["recommendations"]
+    request = {**BASE, "sort": sort, "limit": 2}
+    if sort.startswith("attribute"):
+        request["sort_attribute"] = "Creativity"
+    actual = []
+    for offset in range(0, len(ranked), 2):
+        response = http.post(PATH, json={**request, "offset": offset})
+        assert response.status_code == 200
+        actual.extend(response.json()["recommendations"])
+    if sort.startswith("attribute"):
+        key = lambda row: next(attribute["score"] for attribute in row["attributes"] if attribute["name"] == "Creativity")
+    elif sort == "name_desc":
+        key = lambda row: row["profile"]["player"]["display_name"].lower()
+    else:
+        key = lambda row: row["score"]
+    assert actual == sorted(ranked, key=key, reverse=descending)
+
+
+def test_goalscoring_output_reuses_non_penalty_goal_rate(client):
+    response = client.get("/api/v1/recruitment/options").json()
+    output = next(a for a in response["positions"]["st"]["attributes"] if a["name"] == "Goalscoring output")
+    assert output["metrics"][0]["formula"] == "G-PK × 90 / Min"
+    finishing = next(a for a in response["positions"]["st"]["attributes"] if a["name"] == "Finishing")
+    assert finishing["label"] == "Finishing overperformance"
+    metrics = SimpleNamespace(metric_observations={"G-PK":5, "npxG":3}, minutes=900)
+    assert observed_values(metrics, ["npg","finishing"]) == {"npg":Decimal(".5"),"finishing":Decimal(".2")}
+
+
+def test_zero_attempts_are_exposure_not_missing():
+    profile = SimpleNamespace(metric_observations={"Cmp":0, "Att":0}, minutes=900)
+    attrs = {"Passing quality":("pass_pct",), "Possession retention":("dispossessed",)}
+    assert exclusion_reasons(profile, attrs, dict.fromkeys(attrs, .5), {}) == {
+        "Passing quality":["exposure"], "Possession retention":["missing"]}

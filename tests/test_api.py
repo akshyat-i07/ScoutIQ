@@ -129,6 +129,13 @@ def test_advanced_comparison_keeps_missing_metrics_and_validates_scope(client):
     assert len(data["metrics"]) == 9
     assert all(not metric["radar"] and all(v["value"] is None and v["percentile"] is None
                                           for v in metric["values"]) for metric in data["metrics"])
+    single = client.get("/api/v1/comparisons/metrics", params=params[:1] + [("template", "cm")])
+    assert single.status_code == 200, single.text
+    assert single.json()["reference_count"] == data["reference_count"]
+    assert [metric["values"] for metric in single.json()["metrics"]] == [
+        metric["values"][:1] for metric in data["metrics"]
+    ]
+    assert client.get("/api/v1/comparisons", params=params[:1]).status_code == 422
     assert client.get("/api/v1/comparisons/metrics", params=params + [("template", "bad")]).status_code == 422
     assert client.get("/api/v1/comparisons/metrics", params=params + [
         ("template", "cm"), ("competition_id", 9999),

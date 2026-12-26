@@ -1,0 +1,62 @@
+.scouting-filters {
+  --scouting-control-height: 46px;
+  --scouting-label-color: var(--muted);
+  --scouting-filter-gap: .7rem;
+}
+.scouting-filter-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: start;
+  gap: var(--scouting-filter-gap, .7rem);
+}
+.scouting-filters :is(.scouting-filter-grid, .explore-filter-groups) label,
+.scouting-control-label {
+  display: grid;
+  gap: .3rem;
+  color: var(--scouting-label-color);
+  font-size: .84rem;
+  line-height: 1.15rem;
+  min-width: 0;
+}
+.scouting-filters :is(label > input:not([type="checkbox"],[type="radio"]), label > select, .scouting-club-trigger, .league-picker > summary, .search-field .search-input),
+.scouting-range-pair input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--scouting-control-height, 46px);
+}
+.scouting-filters label > select { text-overflow: ellipsis; }
+.scouting-filters .explore-club, .scouting-league-field { display: grid; gap: .3rem; min-width: 0; }
+.scouting-club-trigger input { min-width: 0; padding-block: 0; text-overflow: ellipsis; }
+.scouting-range { display: block; min-width: 0; border: 0; padding: 0; margin: 0; }
+.scouting-range legend { padding: 0; margin: 0 0 .3rem; color: var(--muted); font-size: .84rem; line-height: 1.15rem; }
+.scouting-range-pair { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem; }
+.scouting-range-pair > span { color: var(--muted); }
+.scouting-range-pair input {
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--workspace-secondary);
+  color: var(--text);
+  padding-inline: .6rem;
+}
+.scouting-summary { display: flex; align-items: center; justify-content: space-between; gap: .6rem; cursor: pointer; list-style: none; }
+.scouting-summary::-webkit-details-marker { display: none; }
+.scouting-summary > span { min-width: 0; }
+.scouting-summary > svg { flex: none; color: var(--muted); transition: transform 160ms ease; }
+details[open] > .scouting-summary > svg { transform: rotate(180deg); }
+.scouting-filters .league-picker > summary { padding-inline: .65rem; }
+.scouting-filters .league-picker fieldset {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: .2rem 0 0;
+  max-height: 16rem;
+  overflow: auto;
+}
+.scouting-filters .league-picker fieldset label { display: flex; align-items: center; gap: .45rem; padding-block: .2rem; white-space: normal; }
+.scouting-filters .league-picker fieldset span { overflow-wrap: anywhere; }
+.scouting-filters .league-picker input { flex: none; margin: 0; }
+.scouting-information { font-size: .83rem; color: var(--muted); }
+.scouting-information > summary { width: fit-content; min-height: 32px; }
+.scouting-information-body { padding-inline-start: .65rem; border-inline-start: 1px solid var(--border); }
+.scouting-information-body p { margin: .3rem 0; }
+@media (prefers-reduced-motion: reduce) { .scouting-summary > svg { transition: none; } }

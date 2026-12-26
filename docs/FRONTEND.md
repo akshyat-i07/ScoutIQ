@@ -30,6 +30,30 @@ Vite proxies same-origin requests under `/api` to `http://127.0.0.1:8001`. The c
 | `frontend/src/state.tsx` | Shared queries and in-session comparison selection |
 | `frontend/src/components/` | Accessible autocomplete, charts and shared UI |
 | `frontend/src/pages/` | Dashboard, explorer, profiles, comparison, market and shortlist |
+
+### Player Profile
+
+The profile URL stores the selected club-season and analytical tab. Overview combines a position-specific radar, recorded starting-position categories, selected performance metrics and a market valuation summary. Detailed Statistics groups every metric returned for the selected profile by its registry category. Valuation History uses a date-spaced EUR chart, year ranges ending on the selected provider’s latest observation, and an expandable table of all observations. The summary uses the latest and highest recorded amounts, with provider and observation date.
+
+The radar uses supported lenses from the existing position-evidence service and benchmarks the selected profile against the existing comparison cohort for its competition, season and provider. The current default threshold is 900 minutes. The radar omits axes without a supported percentile. The pitch places recorded labels at conventional locations and shows observed counts and shares. Unknown labels remain in the list even when they cannot be placed on the pitch.
+
+The header reuses the shared shortlist and comparison controls. Find Similar Players passes the exact club-season profile to the existing similarity form and allows its role resolver to select a supported lens.
+
+### Intelligence workspaces
+
+Player Explorer, Market Intelligence, Player Similarity, Recruitment Intelligence and Recruitment Assistant render result rows through the same `PlayerResultsTable` frame, using the shared player and club cell, toolbar, loading state, and pager. Feature pages supply their own columns, data, sort rules, actions and analysis panels. Market and recruitment requests still sort before server-side pagination. Similarity display sorting and pagination operate only on the recommendations from the submitted search.
+
+Market presets populate the two budget fields and keep the existing cutoff and freshness policy. The €0 lower bound leaves the positive-valuation range unrestricted below the selected maximum. Valuation inspection shares the Player Profile chart and has independent player selection.
+
+Similarity keeps the saved reference and filters with explicit search execution. Manual recruitment uses supported role and attribute options, and the assistant keeps its existing interpretation and search flow. Both recruitment paths share the same results markup. Unsent assistant drafts are kept in this browser tab, and suggestion cards fill the composer for review before submission.
+
+### Player Comparison
+
+Select two or three compatible club-season profiles in the comparison slots. A slot retains its mint, sky blue or amber colour when another slot changes. Explicit comparison links from scouting tools still resolve through the existing comparison API. The comparison URL stores the active tab, template, reference scope, minutes and chart settings. Returning from a player profile via its Back link restores that URL and the in-memory selection.
+
+Overview uses the existing percentile radar and up to eight template metrics for head-to-head bars. Each metric has its own common scale across players. Non-negative rates start at zero, percentage metrics use 0–100, and signed metrics are shown numerically. Detailed Statistics retains raw observations, applicable totals, per-90 rates and verified percentiles in collapsible registry categories. Only metrics with a defined direction can highlight favourable observed values.
+
+Market Value reads the existing dated valuation observations. The line chart prefers the configured valuation provider when a player has records from that provider and labels the source in the legend. Its common date window ends at the latest charted observation across the comparison. Tooltips show recorded estimates on their observation dates.
 | `frontend/src/styles.css` | Tailwind styles, responsive layout and dark theme |
 
 React Router connects the pages. TanStack Query caches server data and refreshes the saved shortlist after mutations. The collapsed sidebar preference is stored locally. Comparison selections last until the application reloads. Shortlist items are stored by the backend in PostgreSQL and survive reloads. Recharts renders the statistical and valuation views.

@@ -14,7 +14,7 @@ function Assert-ScoutIQTarget {
     } catch {
         # Report the expected target without printing proxy or database errors.
     }
-    throw "ScoutIQ could not verify $expected through $Url. Check PostgreSQL and restart any existing ScoutIQ instance using an old configuration. No alternate database will be used."
+    throw "ScoutIQ could not verify $expected through $Url. Check PostgreSQL and the service logs. If the service is using old settings, press Ctrl+C in its terminal and start it again."
 }
 
 function Test-ScoutIQListener {
@@ -33,6 +33,11 @@ function Test-ScoutIQListener {
     $expectedPath = [IO.Path]::GetFullPath($LauncherPath)
     foreach ($ownerId in ($listeners.OwningProcess | Sort-Object -Unique)) {
         $process = Get-CimInstance Win32_Process -Filter "ProcessId=$ownerId" -ErrorAction SilentlyContinue
+        # Uvicorn reload workers are spawned Python children of the verified foreground launcher.
+        if ($Service -eq 'backend' -and $process.Name -eq 'python.exe' -and
+            $process.CommandLine -match '\bmultiprocessing\.spawn\b.*\bspawn_main\b' -and $process.ParentProcessId) {
+            $process = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.ParentProcessId)" -ErrorAction SilentlyContinue
+        }
         $arguments = @([regex]::Matches([string]$process.CommandLine, '"[^"]*"|[^\s"]+') | ForEach-Object {
             $_.Value.Trim('"')
         })
@@ -76,7 +81,7 @@ function Test-ScoutIQListener {
     if (!$healthy) {
         $ownerList = ($listeners.OwningProcess | Sort-Object -Unique) -join ', '
         $databaseHint = if ($Service -eq 'backend') { ' Check that local PostgreSQL is running and reachable.' } else { '' }
-        throw "The ScoutIQ $Service at $url is unhealthy (PID $ownerList). If it is still starting, wait and retry. Otherwise press Ctrl+C in its original terminal, or use Task Manager to stop the verified ScoutIQ PID if it is running in the background.$databaseHint Then run .\start-$Service.ps1 -Port $Port again."
+        throw "The ScoutIQ $Service at $url is unhealthy (PID $ownerList). If it is starting or reloading, wait and retry. Otherwise press Ctrl+C in its original terminal.$databaseHint Then run .\start-$Service.ps1 -Port $Port again."
     }
     Write-Host "ScoutIQ $Service is already running at $url."
     return $true

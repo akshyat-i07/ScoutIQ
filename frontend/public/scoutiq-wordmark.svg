@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 58" role="img" aria-label="ScoutIQ Football Intelligence">
+  <svg x="0" y="1" width="87" height="56" viewBox="0 0 56 36" fill="none">  <g stroke="#5df0a8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2.5h37a5 5 0 0 1 4.8 6l-4.1 19.7a6.8 6.8 0 0 1-6.6 5.3H7a5 5 0 0 1-4.8-6L6.3 7.8A6 6 0 0 1 12 2.5Z" stroke-width="1.85"/>
+    <path d="m30 3-5 30M5.7 9.5h11l-3.6 18H2.5m2.3-13.4h5.7l-1.9 8.9H3m49.9-13.5H42l-3.6 18h11m2.7-13.4h-5.6l-1.9 8.9h5.7" stroke-width=".8"/>
+    <ellipse cx="27.6" cy="18" rx="5.9" ry="5.6" transform="rotate(-18 27.6 18)" stroke-width=".8"/>
+    <path d="m12.6 27 9.2-8.2 7.3 4.8 7.3-5.2L45 9.1" stroke-width="1.8"/>
+    <g fill="#f3fff9" stroke-width=".85">
+      <circle cx="12.6" cy="27" r="1.9"/><circle cx="21.8" cy="18.8" r="1.9"/><circle cx="29.1" cy="23.6" r="1.9"/><circle cx="36.4" cy="18.4" r="1.9"/><circle cx="45" cy="9.1" r="2.15"/>
+    </g>
+  </g></svg>
+  <path d="m100 6-5 46" stroke="#f3f6ff" stroke-width=".8" opacity=".8"/>
+  <text x="108" y="35" font-family="Arial, sans-serif" font-weight="700" font-size="39" letter-spacing="-1.5" fill="#f3f6ff">Scout<tspan fill="#5df0a8">IQ</tspan></text>
+  <text x="110" y="50" font-family="Arial, sans-serif" font-size="7.8" letter-spacing="2.2" fill="#f3f6ff">FOOTBALL INTELLIGENCE</text>
+</svg>

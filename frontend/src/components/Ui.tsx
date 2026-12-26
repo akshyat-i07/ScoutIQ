@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useMutationState } from '@tanstack/react-query'
 import { AlertCircle, BarChart3, Bookmark, Check, Database, LoaderCircle, Plus, Search } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import type { Performance } from '../api'
 import { useComparison, useSave, useShortlist } from '../state'
 import { profileLink } from '../format'
@@ -20,7 +20,9 @@ export function Status({ loading, error, empty, retry }: {
   </div>
 }
 
-export function SaveButton({ playerId, compact = false }: { playerId: number; compact?: boolean }) {
+export function SaveButton({ playerId, compact = false, confirmPulse = false }: {
+  playerId: number; compact?: boolean; confirmPulse?: boolean
+}) {
   const shortlist = useShortlist()
   const save = useSave()
   const pending = useMutationState({
@@ -31,7 +33,7 @@ export function SaveButton({ playerId, compact = false }: { playerId: number; co
   const label = saved ? 'Remove from shortlist' : 'Add to shortlist'
   return <span className="action-wrap">
     <button type="button" aria-label={label} title={label} aria-pressed={saved}
-      className={`${compact ? 'icon-button' : 'button'}${saved ? ' selected' : ''}`}
+      className={`${compact ? 'icon-button' : 'button'}${saved ? ' selected' : ''}${confirmPulse && saved && save.isSuccess ? ' explore-save-confirmed' : ''}`}
       disabled={!shortlist.isSuccess || pending} onClick={() => save.mutate({ id: playerId, saved: !saved })}>
       {saved ? <Check size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}{!compact && label}
     </button>
@@ -58,5 +60,6 @@ export function DatasetBadge({ rows }: { rows: Performance[] }) {
 }
 
 export function PlayerName({ row }: { row: Performance }) {
-  return <Link className="player-link" to={profileLink(row)}>{row.player.display_name}</Link>
+  const { pathname } = useLocation()
+  return <Link className="player-link" to={profileLink(row)} state={{ profileOrigin: pathname }}>{row.player.display_name}</Link>
 }

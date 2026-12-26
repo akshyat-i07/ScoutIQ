@@ -25,7 +25,7 @@ if ($Configure) {
 . (Join-Path $PSScriptRoot 'scripts/startup-port.ps1')
 if (Test-ScoutIQListener -Port $Port -Service backend -LauncherPath $pythonPath) {
     Assert-ScoutIQTarget -Url "http://127.0.0.1:$Port/health" -Database $Database -BackendPort $Port
-    Write-Host "ScoutIQ is using PostgreSQL database '$Database' on backend port $Port."
+    Write-Host "ScoutIQ backend ready on port $Port using PostgreSQL database '$Database'."
     return
 }
 
@@ -34,6 +34,10 @@ if (!(Test-Path -LiteralPath $configPath -PathType Leaf)) {
 }
 if (!(Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
     throw 'The ScoutIQ virtual environment is missing. See docs/BACKEND.md.'
+}
+& $pythonPath -c 'import dotenv, uvicorn, fastapi, psycopg, sqlalchemy, google.genai' 2>$null
+if ($LASTEXITCODE -ne 0) {
+    throw 'Backend packages are missing. Run .venv/Scripts/python.exe -m pip install -r requirements.txt from the project root.'
 }
 
 $previousUrl = $env:SCOUTIQ_DATABASE_URL
@@ -48,7 +52,9 @@ try {
     $env:SCOUTIQ_DATABASE_URL = "postgresql+psycopg://${escapedUser}:${escapedPassword}@127.0.0.1:5432/$Database"
     Remove-Variable escapedPassword, credential
     Write-Host "Starting ScoutIQ with PostgreSQL database '$Database' on backend port $Port."
-    & $pythonPath -m uvicorn scoutiq_api.main:app --host 127.0.0.1 --port $Port
+    # Limit Uvicorn to importable source packages. Data, dependency and artifact trees are outside these roots.
+    & $pythonPath -m uvicorn scoutiq_api.main:app --host 127.0.0.1 --port $Port --no-access-log `
+        --reload --reload-dir scoutiq_api --reload-dir scoutiq_db --reload-dir scoutiq_ingest
     if ($LASTEXITCODE -ne 0) {
         throw "The ScoutIQ backend exited with code $LASTEXITCODE."
     }

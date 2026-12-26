@@ -82,3 +82,7 @@ The UI suggests a default lens for a shared broad role. It never claims that a p
 ## Grouped similarity exposure
 
 Similarity uses a subset of the 41 registry measures. Its exposure checks apply only to statistical retrieval. Comparisons and player profiles continue displaying the original observations with their source definitions. With fewer than 100 pass attempts, 20 take-ons attempted, 30 cross opportunities, or 30 launched pass attempts, the corresponding ratio is unavailable to the similarity feature space. An observed numerator of zero is valid when the denominator passes. Aerial win percentage has no stored verified duel denominator in the current schema, which limits interpretation. See [grouped similarity and its metric audit](SIMILARITY_ENGINE.md#universal-grouped-similarity).
+
+### Recruitment radar exposure
+
+The local FBref backfill now preserves the optional source totals `Won` (aerial wins), `Lost_stats_misc` (aerial losses) and `SoTA` (goalkeeper shots on target faced). They supplement the existing shot, goal, xG, passing, take-on and cross observations. They are evidence fields only. No formula, percentage denominator or exposure minimum used in scoring changed. Aerial duel total is available only when both source counts exist. The single-player recruitment radar uses comparison-template axes and the compatible recruitment reference population. Unavailable values remain null and are listed separately from observed zeros.

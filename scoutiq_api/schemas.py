@@ -16,8 +16,8 @@ class SearchFilters(BaseModel):
     max_birth_year: int | None = Field(default=None, ge=1800, le=2100)
     min_age: int | None = Field(default=None, ge=0, le=120)
     max_age: int | None = Field(default=None, ge=0, le=120)
-    min_value_eur: int | None = Field(default=None, gt=0, le=9_223_372_036_854_775_807)
-    max_value_eur: int | None = Field(default=None, gt=0, le=9_223_372_036_854_775_807)
+    min_value_eur: int | None = Field(default=None, ge=0, le=9_223_372_036_854_775_807)
+    max_value_eur: int | None = Field(default=None, ge=0, le=9_223_372_036_854_775_807)
     valuation_provider: str | None = Field(default=None, min_length=1, max_length=64)
     valuation_as_of: date | None = Field(default=None, ge=date(1800, 1, 1))
     sort: Literal["name", "minutes", "goals", "age", "value_asc", "value_desc"] = "name"

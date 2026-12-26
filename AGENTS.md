@@ -19,6 +19,9 @@
 
 ## Changes and verification
 
+- Keep the development lifecycle user-controlled. Never automatically stop or restart the user-managed backend or frontend during implementation. Preserve existing VS Code terminals. Ask the user before a disruptive restart, and open external terminal windows only with explicit authorization.
+- Prefer Uvicorn reload, Vite hot reload, pytest with isolated fixtures, FastAPI TestClient, mocked Gemini, frontend builds, and smoke tests against existing healthy services. Start isolated test servers only when necessary and clean up only the processes created for that test. Never indiscriminately terminate Python, Node.js, or PowerShell processes.
+
 - Manage schema changes with Alembic. Keep imports transactional, reproducible and idempotent. Test deduplication and failure behavior where relevant.
 - Use Pytest for backend logic and integration. Mock external Gemini calls in automated tests. Run the checks relevant to the change, and manually verify affected frontend workflows.
 - Keep diffs focused and preserve existing user changes. Report any test you could not run and the specific reason.

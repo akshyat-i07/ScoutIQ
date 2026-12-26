@@ -4,13 +4,14 @@ ScoutIQ is a private, local football scouting application. Normal startup uses t
 
 ## Start on Windows
 
-From the project root, run:
+In VS Code, choose **Tasks: Run Task → ScoutIQ: Start All**. To start the services independently, run these commands in separate integrated PowerShell terminals.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\start-scoutiq.ps1
+.\start-backend.ps1
+.\start-frontend.ps1
 ```
 
-Open [ScoutIQ](http://127.0.0.1:5173). The launcher runs both services in the background and verifies the frontend proxy reaches the real database through backend port 8001. Running it again reuses verified healthy instances. If a port belongs to another application or an old ScoutIQ instance, the launcher explains what to check without stopping it. Service logs are kept under the ignored `.phase2/startup` directory.
+Use Ctrl+C in the relevant terminal to stop a service. Uvicorn reloads Python source changes and Vite handles frontend hot reload. [ScoutIQ](http://127.0.0.1:5173) · [Local startup and troubleshooting](docs/LOCAL_STARTUP.md)
 
 PostgreSQL must already be running, and the real database must already be migrated and populated. First-time setup and dependency commands are in [the backend guide](docs/BACKEND.md) and [the frontend guide](docs/FRONTEND.md). If credentials have never been saved, run `.\start-backend.ps1 -Configure` in PowerShell. The encrypted credential file `.env.postgres.clixml` is ignored by Git. The committed frontend environment file contains public loopback settings only.
 
@@ -25,3 +26,5 @@ Profiles show recorded historical starting positions where available. Similarity
 ## Recruitment Intelligence
 
 Use the [Recruitment Intelligence page](http://127.0.0.1:5173/recruitment) to rank historical players using position evidence, hard constraints and weighted performance priorities. [Scoring, request format and validation](docs/RECRUITMENT_ENGINE.md)
+
+Use the [Recruitment assistant](http://127.0.0.1:5173/assistant) to search the same historical database in natural language. A clear brief runs automatically and follow-up instructions refine the active search. Set a server-side Gemini key before startup to enable the assistant. [Configuration and privacy](docs/AI_RECRUITMENT_ASSISTANT.md)

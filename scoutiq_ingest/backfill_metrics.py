@@ -18,10 +18,12 @@ from .matching import normalize
 from .metrics import SOURCE_COLUMNS
 from .preprocess import POSITIONS, decimal_value, text_value
 
+EXPOSURE_COLUMNS = {"Won", "Lost_stats_misc", "SoTA"}
+
 
 def position_observations(row):
     observations = {}
-    for column in SOURCE_COLUMNS:
+    for column in SOURCE_COLUMNS | EXPOSURE_COLUMNS:
         raw = text_value(row.get(column))
         if not raw:
             continue

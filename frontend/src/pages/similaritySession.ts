@@ -9,7 +9,8 @@ export const similaritySorts = {
   similarity_desc: 'Similarity — Highest first', similarity_asc: 'Similarity — Lowest first',
   age_asc: 'Age — Youngest first', age_desc: 'Age — Oldest first',
   value_asc: 'Market value — Lowest first', value_desc: 'Market value — Highest first',
-  minutes: 'Minutes played — Highest first', name: 'Player name — A to Z',
+  minutes: 'Minutes played — Highest first', minutes_asc: 'Minutes played — Lowest first',
+  name: 'Player name — A to Z', name_desc: 'Player name — Z to A',
 } as const
 
 type Reference = Pick<Performance, 'profile_id' | 'club' | 'competition' | 'competition_id' | 'season' | 'minutes'>
@@ -27,6 +28,8 @@ interface SimilaritySession {
   topK: string
   submitted?: SimilarityParams
   expanded?: number
+  offset?: number
+  pageSize?: number
   scrollTop: number
 }
 

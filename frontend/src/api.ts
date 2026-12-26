@@ -175,23 +175,68 @@ export interface RecruitmentRequest {
   position: string
   priorities: Record<string, number>
   season: string
-  competition_ids?: number[]
-  club_id?: number
-  nationality?: string
-  min_age?: number
-  max_age?: number
-  min_value_eur?: number
-  max_value_eur?: number
+  competition_ids?: number[] | null
+  club_id?: number | null
+  nationality?: string | null
+  min_age?: number | null
+  max_age?: number | null
+  min_value_eur?: number | null
+  max_value_eur?: number | null
   min_minutes: number
-  valuation_as_of: string
+  valuation_as_of?: string | null
   limit: number
+  offset?: number
+  player_query?: string
+  include_analysis?: boolean
+  sort?: 'score' | 'score_asc' | 'age_asc' | 'age_desc' | 'value_asc' | 'value_desc'
+    | 'minutes' | 'minutes_asc' | 'name' | 'name_desc' | 'attribute_asc' | 'attribute_desc'
+  sort_attribute?: string
+}
+
+export interface AssistantPending {
+  code: string
+  question: string
+  choices: string[]
+}
+
+export interface AssistantResponse {
+  code?: string
+  pending?: AssistantPending | null
+  concepts?: Record<string, string>
+  focus?: string | null
+  status: 'completed' | 'clarification_required' | 'unsupported_request'
+  summary: string
+  questions: string[]
+  unsupported: string[]
+  ambiguous: string[]
+  assumptions: string[]
+  proxies: string[]
+  state: RecruitmentRequest | null
+  results: RecruitmentResult | null
 }
 
 export interface RecruitmentOptions {
   seasons: string[]
-  positions: Record<string, { label: string; attributes: { name: string
+  positions: Record<string, { label: string; attributes: { name: string; label: string; limitation: string | null; additional?: boolean
     metrics: { key: string; name: string; unit: string; formula: string; direction: 'higher' | 'lower' }[] }[] }>
 }
+
+export interface RecruitmentRecommendation {
+  profile: Performance
+  rank: number
+  score: number
+  position_evidence: PositionEvidence | null
+  compatibility: { status: string; explanation: string; evidence: RoleEvidence | null }
+  attributes: { name: string; score: number; weight: number
+    metrics: { key: string; name: string; unit: string; value: number; percentile: number; reference_count: number }[] }[]
+  strongest: string
+  weakest: string
+  observed_metrics: number
+  exposure: Record<string, number>
+  analysis: ComparisonAnalysis | null
+}
+
+interface RecruitmentExclusions { missing: number; exposure: number; both: number }
 
 export interface RecruitmentResult {
   leagues: string[]
@@ -199,17 +244,19 @@ export interface RecruitmentResult {
   min_cohort_minutes: number
   cohort_size: number
   candidate_count: number
+  hard_filtered_count: number
   scored_count: number
   incomplete_count: number
+  total_ranked: number
+  matching_ranked: number
+  exclusions: RecruitmentExclusions
+  exclusions_by_attribute: Record<string, RecruitmentExclusions>
+  unscored_matches: { profile: Performance; reasons: Record<string, ('missing' | 'exposure')[]> }[]
   valuation_as_of: string
   valuation_provider: string | null
   warnings: string[]
   empty_reason: string | null
-  recommendations: { profile: Performance; score: number; position_evidence: PositionEvidence | null
-    compatibility: { status: string; explanation: string; evidence: RoleEvidence | null }
-    attributes: { name: string; score: number; weight: number
-      metrics: { key: string; name: string; unit: string; value: number; percentile: number; reference_count: number }[] }[]
-    strongest: string; weakest: string; observed_metrics: number }[]
+  recommendations: RecruitmentRecommendation[]
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -227,12 +274,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = error?.detail
     const message = typeof detail === 'string' ? detail
       : Array.isArray(detail) ? detail.map((entry: { msg: string }) => entry.msg).join(' ') : fallback
-    throw new Error(message)
+    const code = response.headers.get('X-ScoutIQ-Error-Code')
+    const retryable = !code || ['rate_limit', 'timeout', 'network', 'outage', 'invalid_response'].includes(code)
+    const reference = response.headers.get('X-ScoutIQ-Request-ID')
+    const diagnostic = reference && ['invalid_response', 'internal_error'].includes(code ?? '')
+      ? ` Reference ${reference}.` : ''
+    throw Object.assign(new Error(message + diagnostic), { retryable, code })
   }
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 
 export const api = {
+  assistant: (message: string, previous: RecruitmentRequest | undefined, clarification_context: string[], signal: AbortSignal,
+    context: { concepts?: Record<string, string>; focus?: string | null; pending_question?: string; pending?: AssistantPending }) =>
+    request<AssistantResponse>('/ai/recruitment/search', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({ message, previous, clarification_context, ...context }),
+    }),
   recruitmentOptions: () => request<RecruitmentOptions>('/recruitment/options'),
   recruit: (body: RecruitmentRequest) => request<RecruitmentResult>('/recruitment/search', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
